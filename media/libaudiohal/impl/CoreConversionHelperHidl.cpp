@@ -97,7 +97,13 @@ void CoreConversionHelperHidl::parametersToHal(
     for (size_t i = 0; i < parameters.size(); ++i) {
         params.add(String8(parameters[i].key.c_str()), String8(parameters[i].value.c_str()));
     }
-    *values = params.toString();
+    // EMUI .225 audio HAL extensions (e.g. voice_proxy_get_status -> "voice_proxy_ok")
+    // return a single bare key with empty value; preserve keysToString() without trailing '='.
+    if (parameters.size() == 1 && parameters[0].value.empty()) {
+        *values = params.keysToString();
+    } else {
+        *values = params.toString();
+    }
 }
 
 CoreConversionHelperHidl::CoreConversionHelperHidl(std::string_view className)

@@ -1133,6 +1133,18 @@ status_t ACodec::setupNativeWindowSizeFormatAndUsage(
     }
     int omxUsage = usage;
 
+    // Huawei Kirin 970 OMX (libosal.so Conversion::GetNativeBufferUsage) returns
+    // legacy secure usage bit 0x04000000 (1 << 26), which collides with
+    // graphics.common@1.1::BufferUsage::GPU_MIPMAP_COMPLETE and is rejected with
+    // Error::BAD_DESCRIPTOR by IMapper@2.1 Gralloc1HalImpl::createDescriptor_2_1.
+    // Translate it to GRALLOC_USAGE_PROTECTED right at the OMX HAL boundary for
+    // Huawei Kirin components so SurfaceUtils authenticates the protected surface
+    // via standard GRALLOC_USAGE_PROTECTED without modifying consumer-usage handling.
+    constexpr OMX_U32 kHisiLegacySecureGrallocUsage = 0x04000000U;
+    if (mComponentName.startsWith("OMX.hisi.") && (usage & kHisiLegacySecureGrallocUsage)) {
+        usage = (usage & ~kHisiLegacySecureGrallocUsage) | GRALLOC_USAGE_PROTECTED;
+    }
+
     if (mFlags & kFlagIsGrallocUsageProtected) {
         usage |= GRALLOC_USAGE_PROTECTED;
     }

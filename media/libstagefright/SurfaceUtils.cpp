@@ -86,19 +86,21 @@ status_t setNativeWindowSizeFormatAndUsage(
     // legacy secure usage bit 0x04000000 (1 << 26), which collides with
     // graphics.common@1.1::BufferUsage::GPU_MIPMAP_COMPLETE and is rejected with
     // Error::BAD_DESCRIPTOR by IMapper@2.1 Gralloc1HalImpl::createDescriptor_2_1.
-    // Translate it to GRALLOC_USAGE_PROTECTED just as stock EMUI 12 .225
-    // libstagefright.so does before authenticating and setting native window usage.
-    constexpr uint32_t kHisiLegacySecureGrallocUsage = 0x04000000U;
-    uint32_t sanitizedUsage = static_cast<uint32_t>(usage);
-    if (sanitizedUsage & kHisiLegacySecureGrallocUsage) {
-        sanitizedUsage = (sanitizedUsage & ~kHisiLegacySecureGrallocUsage) |
-                         GRALLOC_USAGE_PROTECTED;
-        usage = static_cast<int>(sanitizedUsage);
+    // Normalize both producer and consumer usage into finalUsage BEFORE the
+    // protected-surface authentication gate so no code path can introduce
+    // GRALLOC_USAGE_PROTECTED after authentication.
+    constexpr uint64_t kHisiLegacySecureGrallocUsage = 0x04000000ULL;
+    uint64_t finalUsage =
+            static_cast<uint64_t>(static_cast<uint32_t>(usage)) |
+            static_cast<uint64_t>(static_cast<uint32_t>(consumerUsage));
+    if (finalUsage & kHisiLegacySecureGrallocUsage) {
+        finalUsage = (finalUsage & ~kHisiLegacySecureGrallocUsage) |
+                     static_cast<uint64_t>(GRALLOC_USAGE_PROTECTED);
     }
 
-    // Make sure to check whether either Stagefright or the video decoder
-    // requested protected buffers.
-    if (usage & GRALLOC_USAGE_PROTECTED) {
+    // Make sure to check whether either Stagefright, the video decoder, or the
+    // consumer requested protected buffers.
+    if (finalUsage & static_cast<uint64_t>(GRALLOC_USAGE_PROTECTED)) {
         // Check if the ANativeWindow sends images directly to SurfaceFlinger.
         int queuesToNativeWindow = 0;
         err = nativeWindow->query(
@@ -125,11 +127,6 @@ status_t setNativeWindowSizeFormatAndUsage(
         }
     }
 
-    uint64_t finalUsage = (uint32_t) usage | (uint32_t) consumerUsage;
-    if (finalUsage & static_cast<uint64_t>(kHisiLegacySecureGrallocUsage)) {
-        finalUsage = (finalUsage & ~static_cast<uint64_t>(kHisiLegacySecureGrallocUsage)) |
-                     GRALLOC_USAGE_PROTECTED;
-    }
     ALOGV("gralloc usage: %#x(producer) + %#x(consumer) = 0x%" PRIx64,
             usage, consumerUsage, finalUsage);
     err = native_window_set_usage(nativeWindow, finalUsage);

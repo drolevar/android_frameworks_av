@@ -39,12 +39,20 @@ public:
 
     virtual ~SecureBuffer() = default;
 
+    status_t setRange(size_t offset, size_t size) override;
+
     void *getDestinationPointer();
     ICrypto::DestinationType getDestinationType();
 
 private:
     SecureBuffer() = delete;
+    SecureBuffer(
+            const sp<AMessage> &format,
+            const sp<ABuffer> &buffer,
+            const void *ptr,
+            const sp<NativeHandle> &handle);
 
+    const sp<ABuffer> mOpaqueBuffer;
     const void *mPointer;
     const sp<NativeHandle> mHandle;
 };

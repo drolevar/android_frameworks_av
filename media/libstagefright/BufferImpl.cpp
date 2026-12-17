@@ -47,16 +47,35 @@ SharedMemoryBuffer::SharedMemoryBuffer(const sp<AMessage> &format, const sp<TMem
 
 // SecureBuffer
 
+SecureBuffer::SecureBuffer(
+        const sp<AMessage> &format,
+        const sp<ABuffer> &buffer,
+        const void *ptr,
+        const sp<NativeHandle> &handle)
+    : MediaCodecBuffer(format, buffer),
+      mOpaqueBuffer(buffer),
+      mPointer(ptr),
+      mHandle(handle) {
+}
+
 SecureBuffer::SecureBuffer(const sp<AMessage> &format, const void *ptr, size_t size)
-    : MediaCodecBuffer(format, new ABuffer(nullptr, size)),
-      mPointer(ptr) {
+    : SecureBuffer(format, new ABuffer(nullptr, size), ptr, nullptr) {
 }
 
 SecureBuffer::SecureBuffer(
         const sp<AMessage> &format, const sp<NativeHandle> &handle, size_t size)
-    : MediaCodecBuffer(format, new ABuffer(nullptr, size)),
-      mPointer(nullptr),
-      mHandle(handle) {
+    : SecureBuffer(format, new ABuffer(nullptr, size), nullptr, handle) {
+}
+
+status_t SecureBuffer::setRange(size_t offset, size_t size) {
+    if (mOpaqueBuffer == nullptr) {
+        return NO_MEMORY;
+    }
+    if (offset > mOpaqueBuffer->capacity() || size > mOpaqueBuffer->capacity() - offset) {
+        return BAD_VALUE;
+    }
+    mOpaqueBuffer->setRange(offset, size);
+    return OK;
 }
 
 void *SecureBuffer::getDestinationPointer() {

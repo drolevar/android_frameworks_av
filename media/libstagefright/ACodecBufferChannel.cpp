@@ -255,7 +255,13 @@ status_t ACodecBufferChannel::queueSecureInputBuffer(
         }
     }
 
-    it->mCodecBuffer->setRange(codecDataOffset, result - codecDataOffset);
+    status_t rangeErr = it->mCodecBuffer->setRange(
+            codecDataOffset, result - codecDataOffset);
+    if (rangeErr != OK) {
+        ALOGE("setRange(%zd, %zd) failed: %d",
+                codecDataOffset, result - codecDataOffset, rangeErr);
+        return rangeErr;
+    }
 
     // Copy metadata from client to codec buffer.
     it->mCodecBuffer->meta()->clear();
@@ -467,7 +473,13 @@ status_t ACodecBufferChannel::attachEncryptedBuffer(
         }
     }
 
-    it->mCodecBuffer->setRange(codecDataOffset, result - codecDataOffset);
+    status_t rangeErr = it->mCodecBuffer->setRange(
+            codecDataOffset, result - codecDataOffset);
+    if (rangeErr != OK) {
+        ALOGE("setRange(%zd, %zd) failed: %d",
+                codecDataOffset, result - codecDataOffset, rangeErr);
+        return rangeErr;
+    }
     return OK;
 }
 
